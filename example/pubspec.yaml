@@ -3,7 +3,7 @@ description: Demonstrates the overscroll_feedback package.
 publish_to: none
 
 environment:
-  sdk: ^3.12.1
+  sdk: ">=2.17.0 <4.0.0"
 
 dependencies:
   flutter:
@@ -12,7 +12,7 @@ dependencies:
     path: ..
 
 dev_dependencies:
-  flutter_lints: ^6.0.0
+  flutter_lints: ^2.0.0
 
 flutter:
   uses-material-design: true

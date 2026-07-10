@@ -13,6 +13,13 @@ reached.
 
 ## Usage
 
+Add the package to your app:
+
+```yaml
+dependencies:
+  overscroll_feedback: ^0.0.1
+```
+
 Use `OverscrollFeedback` when you want a simple list with an end-of-scroll
 reveal.
 

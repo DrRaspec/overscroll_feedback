@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-typedef ReachLimitItemBuilder<T> =
-    Widget Function(BuildContext context, T item, int index);
-typedef ReachLimitBuilder =
-    Widget Function(BuildContext context, double revealProgress);
+typedef ReachLimitItemBuilder<T> = Widget Function(
+    BuildContext context, T item, int index);
+typedef ReachLimitBuilder = Widget Function(
+    BuildContext context, double revealProgress);
 typedef ReachLimitHoldCallback = void Function(double pullDistance);
 typedef ReachLimitHapticCallback = FutureOr<void> Function(double pullDistance);
 
@@ -32,9 +32,9 @@ class OverscrollFeedback<T> extends StatelessWidget {
     this.onReachLimit,
     this.onReachLimitHold,
   }) : assert(
-         !isHorizontal || height != null,
-         'height is required when isHorizontal is true',
-       );
+          !isHorizontal || height != null,
+          'height is required when isHorizontal is true',
+        );
 
   static OverscrollFeedback<String> strings({
     Key? key,
@@ -143,7 +143,7 @@ class OverscrollFeedback<T> extends StatelessWidget {
       onReachLimitHold: onReachLimitHold,
       padding: const EdgeInsets.all(16),
       itemBuilder: itemBuilder,
-      reachLimitBuilder: (_, _) => reachLimitWidget,
+      reachLimitBuilder: (context, revealProgress) => reachLimitWidget,
     );
   }
 }
@@ -175,22 +175,22 @@ class ReachLimitListView<T> extends StatefulWidget {
     this.holdInterval = const Duration(milliseconds: 300),
     this.onReachLimit,
     this.onReachLimitHold,
-  }) : assert(
-         revealEndDistance > revealStartDistance,
-         'revealEndDistance must be greater than revealStartDistance',
-       ),
-       assert(
-         hapticTriggerDistance >= revealStartDistance,
-         'hapticTriggerDistance should be at or after revealStartDistance',
-       ),
-       assert(
-         hapticInterval > Duration.zero,
-         'hapticInterval must be greater than zero',
-       ),
-       assert(
-         holdInterval > Duration.zero,
-         'holdInterval must be greater than zero',
-       );
+  })  : assert(
+          revealEndDistance > revealStartDistance,
+          'revealEndDistance must be greater than revealStartDistance',
+        ),
+        assert(
+          hapticTriggerDistance >= revealStartDistance,
+          'hapticTriggerDistance should be at or after revealStartDistance',
+        ),
+        assert(
+          hapticInterval > Duration.zero,
+          'hapticInterval must be greater than zero',
+        ),
+        assert(
+          holdInterval > Duration.zero,
+          'holdInterval must be greater than zero',
+        );
 
   final List<T> items;
   final ReachLimitItemBuilder<T> itemBuilder;
@@ -294,8 +294,7 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
     final nextDistance = distance.clamp(0.0, double.infinity).toDouble();
     final nextReveal = _calculateReveal(nextDistance);
 
-    final shouldRebuild =
-        (nextReveal - _revealProgress).abs() > 0.01 ||
+    final shouldRebuild = (nextReveal - _revealProgress).abs() > 0.01 ||
         (nextDistance == 0 && _pullDistance != 0);
 
     if (shouldRebuild) {
