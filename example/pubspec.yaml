@@ -1,0 +1,18 @@
+name: overscroll_feedback_example
+description: Demonstrates the overscroll_feedback package.
+publish_to: none
+
+environment:
+  sdk: ^3.12.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  overscroll_feedback:
+    path: ..
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
