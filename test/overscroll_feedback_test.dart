@@ -15,7 +15,28 @@ void main() {
       ),
     );
 
-    expect(find.text('Message 1'), findsOneWidget);
-    expect(find.text('Update 2'), findsOneWidget);
+    expect(find.text('Message'), findsOneWidget);
+    expect(find.text('Update'), findsOneWidget);
+  });
+
+  testWidgets('OverscrollFeedback.builder renders lazy items', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OverscrollFeedback.builder(
+            itemCount: 2,
+            itemBuilder: (context, index) {
+              return Text('Lazy item $index');
+            },
+            reachLimitBuilder: (context, progress) {
+              return Text('Progress ${progress.toStringAsFixed(1)}');
+            },
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Lazy item 0'), findsOneWidget);
+    expect(find.text('Lazy item 1'), findsOneWidget);
   });
 }

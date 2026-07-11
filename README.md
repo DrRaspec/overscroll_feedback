@@ -16,7 +16,8 @@ pulling past the scroll limit.
 
 - Reveal a custom widget when the user pulls beyond the end of a list.
 - Supports vertical and horizontal `ListView`.
-- Works with simple string lists or custom item types.
+- Works with simple string lists, custom item types, or lazy builders.
+- Progress-aware feedback builder for custom animations.
 - Optional haptic feedback when the pull distance reaches a threshold.
 - Custom haptic callback support.
 - One-shot callback when the scroll limit is reached.
@@ -29,7 +30,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  overscroll_feedback: ^0.0.1
+  overscroll_feedback: ^0.0.2
 ```
 
 Then run:
@@ -119,6 +120,46 @@ OverscrollFeedback<Message>(
       style: TextStyle(color: Colors.white),
     ),
   ),
+)
+```
+
+## Lazy builder
+
+Use `OverscrollFeedback.builder` for large or dynamic lists. It works like
+Flutter's `ListView.builder`, so items are created only when needed.
+
+```dart
+OverscrollFeedback.builder(
+  itemCount: 1000,
+  itemBuilder: (context, index) {
+    return ListTile(
+      title: Text('Message $index'),
+    );
+  },
+  reachLimitWidget: const Text('No more messages'),
+)
+```
+
+## Animated feedback
+
+Use `reachLimitBuilder` when your feedback should react to pull progress.
+`progress` goes from `0.0` to `1.0`.
+
+```dart
+OverscrollFeedback.builder(
+  itemCount: 30,
+  itemBuilder: (context, index) {
+    return ListTile(title: Text('Item $index'));
+  },
+  reachLimitBuilder: (context, progress) {
+    return Transform.scale(
+      scale: 0.8 + (progress * 0.2),
+      child: Opacity(
+        opacity: progress,
+        child: const Text('You reached the end'),
+      ),
+    );
+  },
 )
 ```
 

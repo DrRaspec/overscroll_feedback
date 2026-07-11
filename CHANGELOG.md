@@ -1,3 +1,10 @@
+## 0.0.2
+
+- Added `OverscrollFeedback.builder` for lazy list item creation.
+- Added `reachLimitBuilder` to animate feedback with reveal progress.
+- Added `ReachLimitListView.builder` for lower-level lazy list usage.
+- Updated the example app and README with progress-aware feedback.
+
 ## 0.0.1+1
 
 - Updated README documentation.

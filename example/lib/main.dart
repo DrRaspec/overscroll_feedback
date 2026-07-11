@@ -62,10 +62,13 @@ class _OverscrollFeedbackDemoState extends State<OverscrollFeedbackDemo> {
                 messages: _messages,
                 itemColor: colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(12),
-                reachLimitWidget: _EndOfListFeedback(
-                  color: colorScheme.secondaryContainer,
-                  foregroundColor: colorScheme.onSecondaryContainer,
-                ),
+                reachLimitBuilder: (context, progress) {
+                  return _EndOfListFeedback(
+                    progress: progress,
+                    color: colorScheme.secondaryContainer,
+                    foregroundColor: colorScheme.onSecondaryContainer,
+                  );
+                },
                 onReachLimit: () {
                   setState(() {
                     _reachCount += 1;
@@ -82,36 +85,41 @@ class _OverscrollFeedbackDemoState extends State<OverscrollFeedbackDemo> {
 
 class _EndOfListFeedback extends StatelessWidget {
   const _EndOfListFeedback({
+    required this.progress,
     required this.color,
     required this.foregroundColor,
   });
 
+  final double progress;
   final Color color;
   final Color foregroundColor;
 
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.touch_app_rounded, size: 18, color: foregroundColor),
-              const SizedBox(width: 8),
-              Text(
-                'You reached the end',
-                style: TextStyle(
-                  color: foregroundColor,
-                  fontWeight: FontWeight.w700,
+      child: Transform.scale(
+        scale: 0.86 + (progress * 0.14),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.touch_app_rounded, size: 18, color: foregroundColor),
+                const SizedBox(width: 8),
+                Text(
+                  'You reached the end',
+                  style: TextStyle(
+                    color: foregroundColor,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

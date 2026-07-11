@@ -15,7 +15,8 @@ class OverscrollFeedback<T> extends StatelessWidget {
     super.key,
     required this.items,
     required this.itemBuilder,
-    required this.reachLimitWidget,
+    this.reachLimitWidget,
+    this.reachLimitBuilder,
     this.isHorizontal = false,
     this.height,
     this.width,
@@ -31,7 +32,48 @@ class OverscrollFeedback<T> extends StatelessWidget {
     this.holdInterval = const Duration(milliseconds: 300),
     this.onReachLimit,
     this.onReachLimitHold,
-  }) : assert(
+  })  : itemCount = null,
+        indexedItemBuilder = null,
+        assert(
+          reachLimitWidget != null || reachLimitBuilder != null,
+          'Either reachLimitWidget or reachLimitBuilder is required',
+        ),
+        assert(
+          !isHorizontal || height != null,
+          'height is required when isHorizontal is true',
+        );
+
+  const OverscrollFeedback.builder({
+    super.key,
+    required int itemCount,
+    required IndexedWidgetBuilder itemBuilder,
+    this.reachLimitWidget,
+    this.reachLimitBuilder,
+    this.isHorizontal = false,
+    this.height,
+    this.width,
+    this.offset,
+    this.reachLimitExtent,
+    this.revealStartDistance = 42,
+    this.revealEndDistance = 126,
+    this.hapticTriggerDistance = 138,
+    this.hapticsEnabled = true,
+    this.hapticFeedback,
+    this.hapticInterval = const Duration(milliseconds: 180),
+    this.holdTriggerDistance,
+    this.holdInterval = const Duration(milliseconds: 300),
+    this.onReachLimit,
+    this.onReachLimitHold,
+  })  : items = null,
+        itemBuilder = null,
+        itemCount = itemCount,
+        indexedItemBuilder = itemBuilder,
+        assert(itemCount >= 0, 'itemCount must be greater than or equal to 0'),
+        assert(
+          reachLimitWidget != null || reachLimitBuilder != null,
+          'Either reachLimitWidget or reachLimitBuilder is required',
+        ),
+        assert(
           !isHorizontal || height != null,
           'height is required when isHorizontal is true',
         );
@@ -39,7 +81,8 @@ class OverscrollFeedback<T> extends StatelessWidget {
   static OverscrollFeedback<String> strings({
     Key? key,
     required List<String> messages,
-    required Widget reachLimitWidget,
+    Widget? reachLimitWidget,
+    ReachLimitBuilder? reachLimitBuilder,
     bool isHorizontal = false,
     double? height,
     double? width,
@@ -61,6 +104,11 @@ class OverscrollFeedback<T> extends StatelessWidget {
     VoidCallback? onReachLimit,
     ReachLimitHoldCallback? onReachLimitHold,
   }) {
+    assert(
+      reachLimitWidget != null || reachLimitBuilder != null,
+      'Either reachLimitWidget or reachLimitBuilder is required',
+    );
+
     return OverscrollFeedback<String>(
       key: key,
       items: messages,
@@ -80,6 +128,7 @@ class OverscrollFeedback<T> extends StatelessWidget {
       onReachLimit: onReachLimit,
       onReachLimitHold: onReachLimitHold,
       reachLimitWidget: reachLimitWidget,
+      reachLimitBuilder: reachLimitBuilder,
       itemBuilder: (context, message, index) {
         final isLastMessage = index == messages.length - 1;
         final bottomMargin = !isHorizontal && !isLastMessage ? 12.0 : 0.0;
@@ -94,7 +143,7 @@ class OverscrollFeedback<T> extends StatelessWidget {
             color: itemColor ?? Colors.grey.shade200,
             borderRadius: borderRadius ?? BorderRadius.circular(16),
           ),
-          child: Text('$message ${index + 1}'),
+          child: Text(message),
         );
       },
     );
@@ -115,16 +164,22 @@ class OverscrollFeedback<T> extends StatelessWidget {
   final Duration holdInterval;
   final VoidCallback? onReachLimit;
   final ReachLimitHoldCallback? onReachLimitHold;
-  final List<T> items;
-  final ReachLimitItemBuilder<T> itemBuilder;
-  final Widget reachLimitWidget;
+  final List<T>? items;
+  final ReachLimitItemBuilder<T>? itemBuilder;
+  final int? itemCount;
+  final IndexedWidgetBuilder? indexedItemBuilder;
+  final Widget? reachLimitWidget;
+  final ReachLimitBuilder? reachLimitBuilder;
 
   @override
   Widget build(BuildContext context) {
     final axis = isHorizontal ? Axis.horizontal : Axis.vertical;
+    final lazyItemBuilder = indexedItemBuilder;
+    final listItems = items;
+    final listItemBuilder = itemBuilder;
 
-    return ReachLimitListView<T>(
-      items: items,
+    return ReachLimitListView<T>.builder(
+      itemCount: itemCount ?? listItems!.length,
       height: height,
       width: width,
       scrollDirection: axis,
@@ -142,8 +197,14 @@ class OverscrollFeedback<T> extends StatelessWidget {
       onReachLimit: onReachLimit,
       onReachLimitHold: onReachLimitHold,
       padding: const EdgeInsets.all(16),
-      itemBuilder: itemBuilder,
-      reachLimitBuilder: (context, revealProgress) => reachLimitWidget,
+      itemBuilder: lazyItemBuilder ??
+          (context, index) {
+            return listItemBuilder!(context, listItems![index], index);
+          },
+      reachLimitBuilder: reachLimitBuilder ??
+          (context, revealProgress) {
+            return reachLimitWidget!;
+          },
     );
   }
 }
@@ -175,7 +236,9 @@ class ReachLimitListView<T> extends StatefulWidget {
     this.holdInterval = const Duration(milliseconds: 300),
     this.onReachLimit,
     this.onReachLimitHold,
-  })  : assert(
+  })  : itemCount = null,
+        indexedItemBuilder = null,
+        assert(
           revealEndDistance > revealStartDistance,
           'revealEndDistance must be greater than revealStartDistance',
         ),
@@ -192,8 +255,58 @@ class ReachLimitListView<T> extends StatefulWidget {
           'holdInterval must be greater than zero',
         );
 
-  final List<T> items;
-  final ReachLimitItemBuilder<T> itemBuilder;
+  const ReachLimitListView.builder({
+    super.key,
+    required int itemCount,
+    required IndexedWidgetBuilder itemBuilder,
+    required this.reachLimitBuilder,
+    this.controller,
+    this.scrollDirection = Axis.vertical,
+    this.physics = const BouncingScrollPhysics(
+      parent: AlwaysScrollableScrollPhysics(),
+    ),
+    this.padding,
+    this.height,
+    this.width,
+    this.reachLimitExtent = 64,
+    this.reachLimitOffset = const Offset(0, 28),
+    this.revealStartDistance = 42,
+    this.revealEndDistance = 126,
+    this.hapticTriggerDistance = 138,
+    this.hapticsEnabled = true,
+    this.hapticFeedback,
+    this.hapticInterval = const Duration(milliseconds: 180),
+    this.scrollClipBehavior = Clip.none,
+    this.holdTriggerDistance,
+    this.holdInterval = const Duration(milliseconds: 300),
+    this.onReachLimit,
+    this.onReachLimitHold,
+  })  : items = null,
+        itemBuilder = null,
+        itemCount = itemCount,
+        indexedItemBuilder = itemBuilder,
+        assert(itemCount >= 0, 'itemCount must be greater than or equal to 0'),
+        assert(
+          revealEndDistance > revealStartDistance,
+          'revealEndDistance must be greater than revealStartDistance',
+        ),
+        assert(
+          hapticTriggerDistance >= revealStartDistance,
+          'hapticTriggerDistance should be at or after revealStartDistance',
+        ),
+        assert(
+          hapticInterval > Duration.zero,
+          'hapticInterval must be greater than zero',
+        ),
+        assert(
+          holdInterval > Duration.zero,
+          'holdInterval must be greater than zero',
+        );
+
+  final List<T>? items;
+  final ReachLimitItemBuilder<T>? itemBuilder;
+  final int? itemCount;
+  final IndexedWidgetBuilder? indexedItemBuilder;
   final ReachLimitBuilder reachLimitBuilder;
   final ScrollController? controller;
   final Axis scrollDirection;
@@ -231,6 +344,7 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
 
   ScrollController get _controller => widget.controller ?? _ownedController;
   bool get _isHorizontal => widget.scrollDirection == Axis.horizontal;
+  int get _itemCount => widget.itemCount ?? widget.items!.length;
 
   @override
   void initState() {
@@ -424,7 +538,7 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
             physics: widget.physics,
             clipBehavior: widget.scrollClipBehavior,
             padding: widget.padding,
-            itemCount: widget.items.length,
+            itemCount: _itemCount,
             itemBuilder: _buildItem,
           ),
         ),
@@ -433,8 +547,11 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
   }
 
   Widget _buildItem(BuildContext context, int index) {
-    final item = widget.itemBuilder(context, widget.items[index], index);
-    final isLastItem = index == widget.items.length - 1;
+    final indexedItemBuilder = widget.indexedItemBuilder;
+    final item = indexedItemBuilder != null
+        ? indexedItemBuilder(context, index)
+        : widget.itemBuilder!(context, widget.items![index], index);
+    final isLastItem = index == _itemCount - 1;
 
     if (!isLastItem) return _wrapListItem(item);
 
