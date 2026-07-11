@@ -10,6 +10,10 @@ typedef ReachLimitBuilder = Widget Function(
 typedef ReachLimitHoldCallback = void Function(double pullDistance);
 typedef ReachLimitHapticCallback = FutureOr<void> Function(double pullDistance);
 
+enum OverscrollFeedbackPosition { start, end, both }
+
+enum _ReachLimitEdge { start, end }
+
 class OverscrollFeedback<T> extends StatelessWidget {
   const OverscrollFeedback({
     super.key,
@@ -17,6 +21,9 @@ class OverscrollFeedback<T> extends StatelessWidget {
     required this.itemBuilder,
     this.reachLimitWidget,
     this.reachLimitBuilder,
+    this.startReachLimitWidget,
+    this.startReachLimitBuilder,
+    this.position = OverscrollFeedbackPosition.end,
     this.isHorizontal = false,
     this.height,
     this.width,
@@ -35,8 +42,11 @@ class OverscrollFeedback<T> extends StatelessWidget {
   })  : itemCount = null,
         indexedItemBuilder = null,
         assert(
-          reachLimitWidget != null || reachLimitBuilder != null,
-          'Either reachLimitWidget or reachLimitBuilder is required',
+          reachLimitWidget != null ||
+              reachLimitBuilder != null ||
+              startReachLimitWidget != null ||
+              startReachLimitBuilder != null,
+          'A reach limit widget or builder is required',
         ),
         assert(
           !isHorizontal || height != null,
@@ -49,6 +59,9 @@ class OverscrollFeedback<T> extends StatelessWidget {
     required IndexedWidgetBuilder itemBuilder,
     this.reachLimitWidget,
     this.reachLimitBuilder,
+    this.startReachLimitWidget,
+    this.startReachLimitBuilder,
+    this.position = OverscrollFeedbackPosition.end,
     this.isHorizontal = false,
     this.height,
     this.width,
@@ -70,8 +83,11 @@ class OverscrollFeedback<T> extends StatelessWidget {
         indexedItemBuilder = itemBuilder,
         assert(itemCount >= 0, 'itemCount must be greater than or equal to 0'),
         assert(
-          reachLimitWidget != null || reachLimitBuilder != null,
-          'Either reachLimitWidget or reachLimitBuilder is required',
+          reachLimitWidget != null ||
+              reachLimitBuilder != null ||
+              startReachLimitWidget != null ||
+              startReachLimitBuilder != null,
+          'A reach limit widget or builder is required',
         ),
         assert(
           !isHorizontal || height != null,
@@ -83,6 +99,9 @@ class OverscrollFeedback<T> extends StatelessWidget {
     required List<String> messages,
     Widget? reachLimitWidget,
     ReachLimitBuilder? reachLimitBuilder,
+    Widget? startReachLimitWidget,
+    ReachLimitBuilder? startReachLimitBuilder,
+    OverscrollFeedbackPosition position = OverscrollFeedbackPosition.end,
     bool isHorizontal = false,
     double? height,
     double? width,
@@ -105,8 +124,11 @@ class OverscrollFeedback<T> extends StatelessWidget {
     ReachLimitHoldCallback? onReachLimitHold,
   }) {
     assert(
-      reachLimitWidget != null || reachLimitBuilder != null,
-      'Either reachLimitWidget or reachLimitBuilder is required',
+      reachLimitWidget != null ||
+          reachLimitBuilder != null ||
+          startReachLimitWidget != null ||
+          startReachLimitBuilder != null,
+      'A reach limit widget or builder is required',
     );
 
     return OverscrollFeedback<String>(
@@ -129,6 +151,9 @@ class OverscrollFeedback<T> extends StatelessWidget {
       onReachLimitHold: onReachLimitHold,
       reachLimitWidget: reachLimitWidget,
       reachLimitBuilder: reachLimitBuilder,
+      startReachLimitWidget: startReachLimitWidget,
+      startReachLimitBuilder: startReachLimitBuilder,
+      position: position,
       itemBuilder: (context, message, index) {
         final isLastMessage = index == messages.length - 1;
         final bottomMargin = !isHorizontal && !isLastMessage ? 12.0 : 0.0;
@@ -170,6 +195,9 @@ class OverscrollFeedback<T> extends StatelessWidget {
   final IndexedWidgetBuilder? indexedItemBuilder;
   final Widget? reachLimitWidget;
   final ReachLimitBuilder? reachLimitBuilder;
+  final Widget? startReachLimitWidget;
+  final ReachLimitBuilder? startReachLimitBuilder;
+  final OverscrollFeedbackPosition position;
 
   @override
   Widget build(BuildContext context) {
@@ -197,13 +225,20 @@ class OverscrollFeedback<T> extends StatelessWidget {
       onReachLimit: onReachLimit,
       onReachLimitHold: onReachLimitHold,
       padding: const EdgeInsets.all(16),
+      position: position,
       itemBuilder: lazyItemBuilder ??
           (context, index) {
             return listItemBuilder!(context, listItems![index], index);
           },
       reachLimitBuilder: reachLimitBuilder ??
+          startReachLimitBuilder ??
           (context, revealProgress) {
-            return reachLimitWidget!;
+            return reachLimitWidget ?? startReachLimitWidget!;
+          },
+      startReachLimitBuilder: startReachLimitBuilder ??
+          reachLimitBuilder ??
+          (context, revealProgress) {
+            return startReachLimitWidget ?? reachLimitWidget!;
           },
     );
   }
@@ -215,7 +250,9 @@ class ReachLimitListView<T> extends StatefulWidget {
     required this.items,
     required this.itemBuilder,
     required this.reachLimitBuilder,
+    ReachLimitBuilder? startReachLimitBuilder,
     this.controller,
+    this.position = OverscrollFeedbackPosition.end,
     this.scrollDirection = Axis.vertical,
     this.physics = const BouncingScrollPhysics(
       parent: AlwaysScrollableScrollPhysics(),
@@ -236,7 +273,8 @@ class ReachLimitListView<T> extends StatefulWidget {
     this.holdInterval = const Duration(milliseconds: 300),
     this.onReachLimit,
     this.onReachLimitHold,
-  })  : itemCount = null,
+  })  : startReachLimitBuilder = startReachLimitBuilder ?? reachLimitBuilder,
+        itemCount = null,
         indexedItemBuilder = null,
         assert(
           revealEndDistance > revealStartDistance,
@@ -260,7 +298,9 @@ class ReachLimitListView<T> extends StatefulWidget {
     required int itemCount,
     required IndexedWidgetBuilder itemBuilder,
     required this.reachLimitBuilder,
+    ReachLimitBuilder? startReachLimitBuilder,
     this.controller,
+    this.position = OverscrollFeedbackPosition.end,
     this.scrollDirection = Axis.vertical,
     this.physics = const BouncingScrollPhysics(
       parent: AlwaysScrollableScrollPhysics(),
@@ -281,7 +321,8 @@ class ReachLimitListView<T> extends StatefulWidget {
     this.holdInterval = const Duration(milliseconds: 300),
     this.onReachLimit,
     this.onReachLimitHold,
-  })  : items = null,
+  })  : startReachLimitBuilder = startReachLimitBuilder ?? reachLimitBuilder,
+        items = null,
         itemBuilder = null,
         itemCount = itemCount,
         indexedItemBuilder = itemBuilder,
@@ -308,7 +349,9 @@ class ReachLimitListView<T> extends StatefulWidget {
   final int? itemCount;
   final IndexedWidgetBuilder? indexedItemBuilder;
   final ReachLimitBuilder reachLimitBuilder;
+  final ReachLimitBuilder startReachLimitBuilder;
   final ScrollController? controller;
+  final OverscrollFeedbackPosition position;
   final Axis scrollDirection;
   final ScrollPhysics physics;
   final EdgeInsetsGeometry? padding;
@@ -341,10 +384,17 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
   bool _didTriggerReachLimit = false;
   double _pullDistance = 0;
   double _revealProgress = 0;
+  _ReachLimitEdge? _activeEdge;
 
   ScrollController get _controller => widget.controller ?? _ownedController;
   bool get _isHorizontal => widget.scrollDirection == Axis.horizontal;
   int get _itemCount => widget.itemCount ?? widget.items!.length;
+  bool get _canRevealStart =>
+      widget.position == OverscrollFeedbackPosition.start ||
+      widget.position == OverscrollFeedbackPosition.both;
+  bool get _canRevealEnd =>
+      widget.position == OverscrollFeedbackPosition.end ||
+      widget.position == OverscrollFeedbackPosition.both;
 
   @override
   void initState() {
@@ -367,7 +417,7 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
       return false;
     }
 
-    if (notification is OverscrollNotification && notification.overscroll > 0) {
+    if (notification is OverscrollNotification) {
       _addPullDistance(notification.metrics, notification.overscroll);
     }
 
@@ -385,11 +435,17 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
   void _handleScrollUpdate(ScrollUpdateNotification notification) {
     if (notification.dragDetails == null) return;
 
-    final stretch =
-        notification.metrics.pixels - notification.metrics.maxScrollExtent;
+    final metrics = notification.metrics;
+    final endStretch = metrics.pixels - metrics.maxScrollExtent;
+    final startStretch = metrics.minScrollExtent - metrics.pixels;
 
-    if (stretch > 0) {
-      _setPullDistance(stretch);
+    if (_canRevealEnd && endStretch > 0) {
+      _setPullDistance(endStretch, _ReachLimitEdge.end);
+      return;
+    }
+
+    if (_canRevealStart && startStretch > 0) {
+      _setPullDistance(startStretch, _ReachLimitEdge.start);
       return;
     }
 
@@ -399,25 +455,34 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
   }
 
   void _addPullDistance(ScrollMetrics metrics, double distance) {
-    if (!_isAtEnd(metrics)) return;
+    if (_canRevealEnd && distance > 0 && _isAtEnd(metrics)) {
+      _setPullDistance(_pullDistance + distance, _ReachLimitEdge.end);
+      return;
+    }
 
-    _setPullDistance(_pullDistance + distance);
+    if (_canRevealStart && distance < 0 && _isAtStart(metrics)) {
+      _setPullDistance(_pullDistance + distance.abs(), _ReachLimitEdge.start);
+    }
   }
 
-  void _setPullDistance(double distance) {
+  void _setPullDistance(double distance, [_ReachLimitEdge? edge]) {
     final nextDistance = distance.clamp(0.0, double.infinity).toDouble();
     final nextReveal = _calculateReveal(nextDistance);
+    final nextEdge = nextDistance > 0 ? edge ?? _activeEdge : null;
 
     final shouldRebuild = (nextReveal - _revealProgress).abs() > 0.01 ||
-        (nextDistance == 0 && _pullDistance != 0);
+        (nextDistance == 0 && _pullDistance != 0) ||
+        nextEdge != _activeEdge;
 
     if (shouldRebuild) {
       setState(() {
         _pullDistance = nextDistance;
         _revealProgress = nextReveal;
+        _activeEdge = nextEdge;
       });
     } else {
       _pullDistance = nextDistance;
+      _activeEdge = nextEdge;
     }
 
     _syncHaptics(nextDistance);
@@ -433,6 +498,10 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
 
   bool _isAtEnd(ScrollMetrics metrics) {
     return metrics.pixels >= metrics.maxScrollExtent;
+  }
+
+  bool _isAtStart(ScrollMetrics metrics) {
+    return metrics.pixels <= metrics.minScrollExtent;
   }
 
   void _syncHaptics(double distance) {
@@ -514,6 +583,7 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
     _didTriggerHaptic = false;
     _didTriggerReachLimit = false;
     _pullDistance = 0;
+    _activeEdge = null;
 
     if (_revealProgress > 0) {
       setState(() {
@@ -551,17 +621,33 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
     final item = indexedItemBuilder != null
         ? indexedItemBuilder(context, index)
         : widget.itemBuilder!(context, widget.items![index], index);
+    final isFirstItem = index == 0;
     final isLastItem = index == _itemCount - 1;
+    final shouldShowStart = isFirstItem &&
+        _activeEdge == _ReachLimitEdge.start &&
+        _revealProgress > 0;
+    final shouldShowEnd =
+        isLastItem && _activeEdge == _ReachLimitEdge.end && _revealProgress > 0;
 
-    if (!isLastItem) return _wrapListItem(item);
+    if (!shouldShowStart && !shouldShowEnd) return _wrapListItem(item);
 
     return _wrapListItem(
       Stack(
         clipBehavior: Clip.none,
         children: [
           item,
-          if (_revealProgress > 0)
+          if (shouldShowStart)
             _ReachLimitIndicator(
+              edge: _ReachLimitEdge.start,
+              isHorizontal: _isHorizontal,
+              extent: widget.reachLimitExtent,
+              progress: _revealProgress,
+              offset: widget.reachLimitOffset,
+              child: widget.startReachLimitBuilder(context, _revealProgress),
+            ),
+          if (shouldShowEnd)
+            _ReachLimitIndicator(
+              edge: _ReachLimitEdge.end,
               isHorizontal: _isHorizontal,
               extent: widget.reachLimitExtent,
               progress: _revealProgress,
@@ -580,6 +666,7 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
 
 class _ReachLimitIndicator extends StatelessWidget {
   const _ReachLimitIndicator({
+    required this.edge,
     required this.isHorizontal,
     required this.extent,
     required this.progress,
@@ -587,6 +674,7 @@ class _ReachLimitIndicator extends StatelessWidget {
     required this.child,
   });
 
+  final _ReachLimitEdge edge;
   final bool isHorizontal;
   final double extent;
   final double progress;
@@ -596,9 +684,10 @@ class _ReachLimitIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final easedProgress = Curves.easeOutCubic.transform(progress);
+    final direction = edge == _ReachLimitEdge.start ? -1.0 : 1.0;
     final revealOffset = Offset(
-      offset.dx * (1 - easedProgress),
-      offset.dy * (1 - easedProgress),
+      offset.dx * direction * (1 - easedProgress),
+      offset.dy * direction * (1 - easedProgress),
     );
 
     final revealedChild = SizedBox(
@@ -613,7 +702,8 @@ class _ReachLimitIndicator extends StatelessWidget {
     if (isHorizontal) {
       return Positioned(
         top: 0,
-        right: -extent,
+        left: edge == _ReachLimitEdge.start ? -extent : null,
+        right: edge == _ReachLimitEdge.end ? -extent : null,
         bottom: 0,
         child: IgnorePointer(child: revealedChild),
       );
@@ -622,7 +712,8 @@ class _ReachLimitIndicator extends StatelessWidget {
     return Positioned(
       left: 0,
       right: 0,
-      bottom: -extent,
+      top: edge == _ReachLimitEdge.start ? -extent : null,
+      bottom: edge == _ReachLimitEdge.end ? -extent : null,
       child: IgnorePointer(child: revealedChild),
     );
   }

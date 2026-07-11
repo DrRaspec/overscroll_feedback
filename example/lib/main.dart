@@ -59,11 +59,23 @@ class _OverscrollFeedbackDemoState extends State<OverscrollFeedbackDemo> {
             ),
             Expanded(
               child: OverscrollFeedback.strings(
+                position: OverscrollFeedbackPosition.both,
                 messages: _messages,
                 itemColor: colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(12),
+                startReachLimitBuilder: (context, progress) {
+                  return _LimitFeedback(
+                    icon: Icons.arrow_upward_rounded,
+                    label: 'Start of list',
+                    progress: progress,
+                    color: colorScheme.tertiaryContainer,
+                    foregroundColor: colorScheme.onTertiaryContainer,
+                  );
+                },
                 reachLimitBuilder: (context, progress) {
-                  return _EndOfListFeedback(
+                  return _LimitFeedback(
+                    icon: Icons.touch_app_rounded,
+                    label: 'You reached the end',
                     progress: progress,
                     color: colorScheme.secondaryContainer,
                     foregroundColor: colorScheme.onSecondaryContainer,
@@ -83,13 +95,17 @@ class _OverscrollFeedbackDemoState extends State<OverscrollFeedbackDemo> {
   }
 }
 
-class _EndOfListFeedback extends StatelessWidget {
-  const _EndOfListFeedback({
+class _LimitFeedback extends StatelessWidget {
+  const _LimitFeedback({
+    required this.icon,
+    required this.label,
     required this.progress,
     required this.color,
     required this.foregroundColor,
   });
 
+  final IconData icon;
+  final String label;
   final double progress;
   final Color color;
   final Color foregroundColor;
@@ -109,10 +125,10 @@ class _EndOfListFeedback extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.touch_app_rounded, size: 18, color: foregroundColor),
+                Icon(icon, size: 18, color: foregroundColor),
                 const SizedBox(width: 8),
                 Text(
-                  'You reached the end',
+                  label,
                   style: TextStyle(
                     color: foregroundColor,
                     fontWeight: FontWeight.w700,

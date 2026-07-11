@@ -39,4 +39,22 @@ void main() {
     expect(find.text('Lazy item 0'), findsOneWidget);
     expect(find.text('Lazy item 1'), findsOneWidget);
   });
+
+  testWidgets('OverscrollFeedback supports start-only feedback',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OverscrollFeedback.strings(
+            position: OverscrollFeedbackPosition.start,
+            messages: const ['First', 'Second'],
+            startReachLimitWidget: const Text('Start reached'),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('First'), findsOneWidget);
+    expect(find.text('Second'), findsOneWidget);
+  });
 }

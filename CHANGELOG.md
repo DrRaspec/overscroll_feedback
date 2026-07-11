@@ -1,9 +1,12 @@
-## 0.0.2
+## 0.0.3
 
+- Added `OverscrollFeedbackPosition` to reveal feedback at the start, end, or both list edges.
+- Added separate `startReachLimitWidget` and `startReachLimitBuilder` options.
 - Added `OverscrollFeedback.builder` for lazy list item creation.
 - Added `reachLimitBuilder` to animate feedback with reveal progress.
 - Added `ReachLimitListView.builder` for lower-level lazy list usage.
-- Updated the example app and README with progress-aware feedback.
+- Added a pub.dev cover image.
+- Expanded the example app and README with start/end and progress-aware feedback.
 
 ## 0.0.1+1
 

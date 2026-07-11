@@ -1,12 +1,12 @@
 # overscroll_feedback
 
-A Flutter widget that reveals custom feedback when users pull beyond the end of
-a list.
+A Flutter widget that reveals custom feedback when users pull beyond a list
+edge.
 
 It is useful for chat screens, message lists, feed pages, horizontal carousels,
-and any scrollable UI where you want to show a small “you reached the end”
-indicator, trigger haptic feedback, or run a callback when the user keeps
-pulling past the scroll limit.
+and any scrollable UI where you want to show a small "start reached" or
+"you reached the end" indicator, trigger haptic feedback, or run a callback
+when the user keeps pulling past the scroll limit.
 
 ## Demo
 
@@ -15,6 +15,7 @@ pulling past the scroll limit.
 ## Features
 
 - Reveal a custom widget when the user pulls beyond the end of a list.
+- Reveal feedback at the start, end, or both edges of the list.
 - Supports vertical and horizontal `ListView`.
 - Works with simple string lists, custom item types, or lazy builders.
 - Progress-aware feedback builder for custom animations.
@@ -30,7 +31,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  overscroll_feedback: ^0.0.2
+  overscroll_feedback: ^0.0.3
 ```
 
 Then run:
@@ -44,6 +45,17 @@ Import it:
 ```dart
 import 'package:overscroll_feedback/overscroll_feedback.dart';
 ```
+
+## Which API should I use?
+
+Use the helper that matches your list:
+
+| API | Best for |
+| --- | --- |
+| `OverscrollFeedback.strings` | Quick demos, settings pages, or simple text lists. |
+| `OverscrollFeedback<T>` | Lists backed by your own model objects. |
+| `OverscrollFeedback.builder` | Large, paged, or dynamic lists where items should be built lazily. |
+| `ReachLimitListView` | Lower-level control when you want to provide every ListView option yourself. |
 
 ## Quick start
 
@@ -73,6 +85,34 @@ OverscrollFeedback.strings(
   onReachLimit: () {
     debugPrint('Reached the bottom');
   },
+)
+```
+
+## Start, end, or both edges
+
+By default, feedback appears when the user pulls beyond the end of the list.
+Use `position` when you want top/start feedback too.
+
+```dart
+OverscrollFeedback.strings(
+  position: OverscrollFeedbackPosition.both,
+  messages: const [
+    'First message',
+    'Second message',
+    'Third message',
+  ],
+  startReachLimitWidget: const Text('Start of list'),
+  reachLimitWidget: const Text('End of list'),
+)
+```
+
+For a top-only indicator:
+
+```dart
+OverscrollFeedback.strings(
+  position: OverscrollFeedbackPosition.start,
+  messages: const ['One', 'Two', 'Three'],
+  startReachLimitWidget: const Text('Nothing above this'),
 )
 ```
 
@@ -158,6 +198,30 @@ OverscrollFeedback.builder(
         opacity: progress,
         child: const Text('You reached the end'),
       ),
+    );
+  },
+)
+```
+
+You can also animate the start indicator separately:
+
+```dart
+OverscrollFeedback.builder(
+  position: OverscrollFeedbackPosition.both,
+  itemCount: 30,
+  itemBuilder: (context, index) {
+    return ListTile(title: Text('Item $index'));
+  },
+  startReachLimitBuilder: (context, progress) {
+    return Opacity(
+      opacity: progress,
+      child: const Text('Start reached'),
+    );
+  },
+  reachLimitBuilder: (context, progress) {
+    return Transform.scale(
+      scale: 0.8 + (progress * 0.2),
+      child: const Text('End reached'),
     );
   },
 )
@@ -258,6 +322,29 @@ OverscrollFeedback.strings(
   hapticsEnabled: false,
 )
 ```
+
+## Common customization
+
+These options are useful for tuning the feel of the interaction:
+
+| Option | What it controls |
+| --- | --- |
+| `position` | Which edge can reveal feedback: `start`, `end`, or `both`. |
+| `reachLimitExtent` | The space reserved for the revealed feedback widget. |
+| `offset` | How far the feedback slides while it is being revealed. |
+| `revealStartDistance` | Pull distance before feedback starts appearing. |
+| `revealEndDistance` | Pull distance where feedback reaches full opacity. |
+| `hapticTriggerDistance` | Pull distance where haptics and `onReachLimit` trigger. |
+| `holdTriggerDistance` | Pull distance where repeated hold callbacks begin. |
+| `holdInterval` | How often `onReachLimitHold` runs while the user keeps pulling. |
+
+## Notes
+
+This package listens to overscroll notifications from the internal `ListView`.
+For the best effect on iOS-style bouncing scroll, keep the default
+`BouncingScrollPhysics`. On platforms that normally clamp overscroll, the
+package uses `AlwaysScrollableScrollPhysics` by default so short lists can still
+be pulled.
 
 ## Tuning the reveal behavior
 
