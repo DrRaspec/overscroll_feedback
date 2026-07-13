@@ -1,11 +1,12 @@
 name: overscroll_feedback
-description: A Flutter ListView that reveals custom feedback when users pull beyond the scroll edge, with optional haptics and callbacks.
-version: 0.0.3
+description: Flutter overscroll feedback for any scrollable, with custom indicators, haptics, and reach-hold-release callbacks.
+version: 0.0.4
 homepage: https://github.com/DrRaspec/overscroll_feedback
 repository: https://github.com/DrRaspec/overscroll_feedback
 topics:
   - flutter
   - listview
+  - scrollview
   - overscroll
   - scroll-effects
   - haptics

@@ -30,6 +30,7 @@ class OverscrollFeedbackDemo extends StatefulWidget {
 
 class _OverscrollFeedbackDemoState extends State<OverscrollFeedbackDemo> {
   int _reachCount = 0;
+  int _holdReleaseCount = 0;
 
   static const _messages = [
     'Welcome aboard',
@@ -53,7 +54,7 @@ class _OverscrollFeedbackDemoState extends State<OverscrollFeedbackDemo> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Text(
-                'Reach limit callbacks: $_reachCount',
+                'Reached: $_reachCount · hold releases: $_holdReleaseCount',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
@@ -84,6 +85,12 @@ class _OverscrollFeedbackDemoState extends State<OverscrollFeedbackDemo> {
                 onReachLimit: () {
                   setState(() {
                     _reachCount += 1;
+                  });
+                },
+                holdTriggerDistance: 138,
+                onReachLimitHoldRelease: (pullDistance) {
+                  setState(() {
+                    _holdReleaseCount += 1;
                   });
                 },
               ),

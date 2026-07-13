@@ -1,3 +1,12 @@
+## 0.0.4
+
+- Added `onReachLimitHoldRelease`, called once when a gesture releases after
+  reaching `holdTriggerDistance`.
+- Added `ReachLimitListener` for `SingleChildScrollView`, `CustomScrollView`,
+  `ListView`, and other widgets that emit scroll notifications.
+- Added release behavior and multi-scrollable widget tests.
+- Updated the example app and documentation for the new callback.
+
 ## 0.0.3
 
 - Added `OverscrollFeedbackPosition` to reveal feedback at the start, end, or both list edges.

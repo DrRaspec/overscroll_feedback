@@ -1,6 +1,6 @@
 # overscroll_feedback
 
-A Flutter widget that reveals custom feedback when users pull beyond a list
+A Flutter widget that reveals custom feedback when users pull beyond a scroll
 edge.
 
 It is useful for chat screens, message lists, feed pages, horizontal carousels,
@@ -16,13 +16,16 @@ when the user keeps pulling past the scroll limit.
 
 - Reveal a custom widget when the user pulls beyond the end of a list.
 - Reveal feedback at the start, end, or both edges of the list.
-- Supports vertical and horizontal `ListView`.
+- Supports vertical and horizontal scrolling.
+- Release-after-hold detection for `ListView`, `SingleChildScrollView`,
+  `CustomScrollView`, and other Flutter scrollables.
 - Works with simple string lists, custom item types, or lazy builders.
 - Progress-aware feedback builder for custom animations.
 - Optional haptic feedback when the pull distance reaches a threshold.
 - Custom haptic callback support.
 - One-shot callback when the scroll limit is reached.
 - Repeated hold callback while the user keeps pulling.
+- One-shot callback when the user releases after reaching the hold threshold.
 - Configurable reveal distance, haptic trigger distance, feedback size, and offset.
 
 ## Installation
@@ -31,7 +34,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  overscroll_feedback: ^0.0.3
+  overscroll_feedback: ^0.0.4
 ```
 
 Then run:
@@ -56,6 +59,7 @@ Use the helper that matches your list:
 | `OverscrollFeedback<T>` | Lists backed by your own model objects. |
 | `OverscrollFeedback.builder` | Large, paged, or dynamic lists where items should be built lazily. |
 | `ReachLimitListView` | Lower-level control when you want to provide every ListView option yourself. |
+| `ReachLimitListener` | Release-after-hold detection around any Flutter scrollable. |
 
 ## Quick start
 
@@ -292,6 +296,58 @@ OverscrollFeedback.strings(
 )
 ```
 
+### `onReachLimitHoldRelease`
+
+Called once when the pointer is released, but only if the pull reached
+`holdTriggerDistance` during that gesture. Merely scrolling to the edge or
+releasing below the threshold does not call it.
+
+```dart
+OverscrollFeedback.strings(
+  messages: const ['One', 'Two', 'Three'],
+  reachLimitWidget: const Text('Release now'),
+  holdTriggerDistance: 140,
+  onReachLimitHoldRelease: (pullDistance) {
+    debugPrint('Released after reaching: $pullDistance');
+  },
+)
+```
+
+## Use with any scrollable
+
+Wrap a `SingleChildScrollView`, `CustomScrollView`, or another widget that emits
+Flutter `ScrollNotification`s with `ReachLimitListener`. The callback uses the
+same reach-then-release behavior as `OverscrollFeedback`.
+
+```dart
+ReachLimitListener(
+  position: OverscrollFeedbackPosition.end,
+  holdTriggerDistance: 120,
+  onReachLimitHoldRelease: (pullDistance) {
+    debugPrint('Released at the end: $pullDistance');
+  },
+  child: CustomScrollView(
+    physics: const BouncingScrollPhysics(
+      parent: AlwaysScrollableScrollPhysics(),
+    ),
+    slivers: [
+      SliverList.builder(
+        itemCount: 20,
+        itemBuilder: (context, index) => ListTile(
+          title: Text('Item $index'),
+        ),
+      ),
+    ],
+  ),
+)
+```
+
+`ReachLimitListener` observes the nearest scrollable by default. Set
+`scrollDirection` for horizontal content and `position` for start, end, or both
+edges. The wrapped scrollable must use physics that permit overscroll; combining
+`BouncingScrollPhysics` with `AlwaysScrollableScrollPhysics` also supports
+content shorter than the viewport.
+
 ## Custom haptic feedback
 
 By default, the widget uses Flutter haptic vibration when the haptic trigger
@@ -337,14 +393,16 @@ These options are useful for tuning the feel of the interaction:
 | `hapticTriggerDistance` | Pull distance where haptics and `onReachLimit` trigger. |
 | `holdTriggerDistance` | Pull distance where repeated hold callbacks begin. |
 | `holdInterval` | How often `onReachLimitHold` runs while the user keeps pulling. |
+| `onReachLimitHoldRelease` | Runs once on release after the hold threshold was reached. |
 
 ## Notes
 
-This package listens to overscroll notifications from the internal `ListView`.
+This package listens to Flutter scroll notifications.
 For the best effect on iOS-style bouncing scroll, keep the default
 `BouncingScrollPhysics`. On platforms that normally clamp overscroll, the
 package uses `AlwaysScrollableScrollPhysics` by default so short lists can still
-be pulled.
+be pulled. When using `ReachLimitListener`, configure the physics on its child
+scrollable.
 
 ## Tuning the reveal behavior
 
@@ -370,6 +428,7 @@ OverscrollFeedback.strings(
 | `hapticTriggerDistance` | Pull distance where haptic feedback and `onReachLimit` trigger. |
 | `holdTriggerDistance`   | Pull distance where the repeated hold callback starts.          |
 | `holdInterval`          | How often `onReachLimitHold` is called while holding.           |
+| `onReachLimitHoldRelease` | Called once upon release after reaching the hold threshold.   |
 | `reachLimitExtent`      | Space reserved for the revealed feedback widget.                |
 | `offset`                | Starting offset animation for the revealed widget.              |
 | `hapticsEnabled`        | Enables or disables built-in haptic feedback.                   |
@@ -410,6 +469,9 @@ class OverscrollDemoPage extends StatelessWidget {
           },
           onReachLimitHold: (pullDistance) {
             debugPrint('Holding at distance: $pullDistance');
+          },
+          onReachLimitHoldRelease: (pullDistance) {
+            debugPrint('Released after holding: $pullDistance');
           },
         ),
       ),
@@ -483,6 +545,20 @@ Convenience constructor for simple string lists.
 OverscrollFeedback.strings({
   required List<String> messages,
   required Widget reachLimitWidget,
+})
+```
+
+### `ReachLimitListener`
+
+Scrollable-agnostic reach-and-release listener.
+
+```dart
+ReachLimitListener({
+  required Widget child,
+  required ReachLimitHoldReleaseCallback onReachLimitHoldRelease,
+  double holdTriggerDistance = 138,
+  OverscrollFeedbackPosition position = OverscrollFeedbackPosition.end,
+  Axis scrollDirection = Axis.vertical,
 })
 ```
 

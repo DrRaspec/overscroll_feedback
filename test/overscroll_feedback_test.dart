@@ -57,4 +57,111 @@ void main() {
     expect(find.text('First'), findsOneWidget);
     expect(find.text('Second'), findsOneWidget);
   });
+
+  testWidgets('hold release runs only after reaching the trigger distance',
+      (tester) async {
+    final releaseDistances = <double>[];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OverscrollFeedback.strings(
+            messages: const ['Only item'],
+            reachLimitWidget: const Text('End reached'),
+            hapticsEnabled: false,
+            holdTriggerDistance: 20,
+            onReachLimitHoldRelease: releaseDistances.add,
+          ),
+        ),
+      ),
+    );
+
+    final gesture =
+        await tester.startGesture(tester.getCenter(find.text('Only item')));
+    await gesture.moveBy(const Offset(0, -10));
+    await gesture.up();
+    await tester.pump();
+
+    expect(releaseDistances, isEmpty);
+
+    final triggeringGesture =
+        await tester.startGesture(tester.getCenter(find.text('Only item')));
+    await triggeringGesture.moveBy(const Offset(0, -120));
+    await tester.pump();
+
+    expect(releaseDistances, isEmpty);
+
+    await triggeringGesture.up();
+    await tester.pump();
+
+    expect(releaseDistances, hasLength(1));
+    expect(releaseDistances.single, greaterThanOrEqualTo(20));
+  });
+
+  testWidgets('ReachLimitListener supports SingleChildScrollView',
+      (tester) async {
+    final releaseDistances = <double>[];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ReachLimitListener(
+            holdTriggerDistance: 20,
+            onReachLimitHoldRelease: releaseDistances.add,
+            child: const SingleChildScrollView(
+              physics: BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              child: SizedBox(height: 100, child: Text('Content')),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final gesture =
+        await tester.startGesture(tester.getCenter(find.text('Content')));
+    await gesture.moveBy(const Offset(0, -120));
+    await tester.pump();
+    expect(releaseDistances, isEmpty);
+
+    await gesture.up();
+    await tester.pump();
+
+    expect(releaseDistances, hasLength(1));
+  });
+
+  testWidgets('ReachLimitListener supports CustomScrollView', (tester) async {
+    final releaseDistances = <double>[];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ReachLimitListener(
+            holdTriggerDistance: 20,
+            onReachLimitHoldRelease: releaseDistances.add,
+            child: const CustomScrollView(
+              physics: BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              slivers: [
+                SliverToBoxAdapter(
+                  child: SizedBox(height: 100, child: Text('Sliver content')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final gesture = await tester
+        .startGesture(tester.getCenter(find.text('Sliver content')));
+    await gesture.moveBy(const Offset(0, -120));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+
+    expect(releaseDistances, hasLength(1));
+  });
 }

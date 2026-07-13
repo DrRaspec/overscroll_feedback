@@ -8,11 +8,149 @@ typedef ReachLimitItemBuilder<T> = Widget Function(
 typedef ReachLimitBuilder = Widget Function(
     BuildContext context, double revealProgress);
 typedef ReachLimitHoldCallback = void Function(double pullDistance);
+typedef ReachLimitHoldReleaseCallback = void Function(double pullDistance);
 typedef ReachLimitHapticCallback = FutureOr<void> Function(double pullDistance);
 
 enum OverscrollFeedbackPosition { start, end, both }
 
 enum _ReachLimitEdge { start, end }
+
+/// Listens for a pull past the edge of any descendant [Scrollable] and calls
+/// [onReachLimitHoldRelease] once the user releases the pointer.
+///
+/// The callback is armed only after the pull reaches [holdTriggerDistance].
+/// This works with widgets such as [ListView], [SingleChildScrollView], and
+/// [CustomScrollView]. The scrollable must use physics that allow overscroll.
+class ReachLimitListener extends StatefulWidget {
+  const ReachLimitListener({
+    super.key,
+    required this.child,
+    required this.onReachLimitHoldRelease,
+    this.position = OverscrollFeedbackPosition.end,
+    this.scrollDirection = Axis.vertical,
+    this.holdTriggerDistance = 138,
+    this.notificationPredicate = defaultScrollNotificationPredicate,
+  }) : assert(
+          holdTriggerDistance >= 0,
+          'holdTriggerDistance must be greater than or equal to zero',
+        );
+
+  final Widget child;
+  final ReachLimitHoldReleaseCallback onReachLimitHoldRelease;
+  final OverscrollFeedbackPosition position;
+  final Axis scrollDirection;
+  final double holdTriggerDistance;
+  final ScrollNotificationPredicate notificationPredicate;
+
+  @override
+  State<ReachLimitListener> createState() => _ReachLimitListenerState();
+}
+
+class _ReachLimitListenerState extends State<ReachLimitListener> {
+  bool _isPointerDown = false;
+  bool _didReachThreshold = false;
+  double _pullDistance = 0;
+  double _releaseDistance = 0;
+  _ReachLimitEdge? _activeEdge;
+
+  bool get _canListenAtStart =>
+      widget.position == OverscrollFeedbackPosition.start ||
+      widget.position == OverscrollFeedbackPosition.both;
+  bool get _canListenAtEnd =>
+      widget.position == OverscrollFeedbackPosition.end ||
+      widget.position == OverscrollFeedbackPosition.both;
+
+  bool _handleScrollNotification(ScrollNotification notification) {
+    if (!_isPointerDown ||
+        notification.metrics.axis != widget.scrollDirection ||
+        !widget.notificationPredicate(notification)) {
+      return false;
+    }
+
+    if (notification is OverscrollNotification) {
+      final metrics = notification.metrics;
+      if (_canListenAtEnd &&
+          notification.overscroll > 0 &&
+          metrics.pixels >= metrics.maxScrollExtent) {
+        _setPullDistance(
+          _activeEdge == _ReachLimitEdge.end
+              ? _pullDistance + notification.overscroll
+              : notification.overscroll,
+          _ReachLimitEdge.end,
+        );
+      } else if (_canListenAtStart &&
+          notification.overscroll < 0 &&
+          metrics.pixels <= metrics.minScrollExtent) {
+        final overscroll = notification.overscroll.abs();
+        _setPullDistance(
+          _activeEdge == _ReachLimitEdge.start
+              ? _pullDistance + overscroll
+              : overscroll,
+          _ReachLimitEdge.start,
+        );
+      }
+    } else if (notification is ScrollUpdateNotification &&
+        notification.dragDetails != null) {
+      final metrics = notification.metrics;
+      final endStretch = metrics.pixels - metrics.maxScrollExtent;
+      final startStretch = metrics.minScrollExtent - metrics.pixels;
+
+      if (_canListenAtEnd && endStretch > 0) {
+        _setPullDistance(endStretch, _ReachLimitEdge.end);
+      } else if (_canListenAtStart && startStretch > 0) {
+        _setPullDistance(startStretch, _ReachLimitEdge.start);
+      }
+    }
+
+    return false;
+  }
+
+  void _setPullDistance(double distance, _ReachLimitEdge edge) {
+    _pullDistance = distance;
+    _activeEdge = edge;
+
+    if (distance >= widget.holdTriggerDistance) {
+      _didReachThreshold = true;
+      _releaseDistance = distance;
+    }
+  }
+
+  void _startGesture() {
+    _isPointerDown = true;
+    _didReachThreshold = false;
+    _pullDistance = 0;
+    _releaseDistance = 0;
+    _activeEdge = null;
+  }
+
+  void _releaseGesture() {
+    if (_isPointerDown && _didReachThreshold) {
+      widget.onReachLimitHoldRelease(_releaseDistance);
+    }
+    _cancelGesture();
+  }
+
+  void _cancelGesture() {
+    _isPointerDown = false;
+    _didReachThreshold = false;
+    _pullDistance = 0;
+    _releaseDistance = 0;
+    _activeEdge = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => _startGesture(),
+      onPointerUp: (_) => _releaseGesture(),
+      onPointerCancel: (_) => _cancelGesture(),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _handleScrollNotification,
+        child: widget.child,
+      ),
+    );
+  }
+}
 
 class OverscrollFeedback<T> extends StatelessWidget {
   const OverscrollFeedback({
@@ -39,6 +177,7 @@ class OverscrollFeedback<T> extends StatelessWidget {
     this.holdInterval = const Duration(milliseconds: 300),
     this.onReachLimit,
     this.onReachLimitHold,
+    this.onReachLimitHoldRelease,
   })  : itemCount = null,
         indexedItemBuilder = null,
         assert(
@@ -77,6 +216,7 @@ class OverscrollFeedback<T> extends StatelessWidget {
     this.holdInterval = const Duration(milliseconds: 300),
     this.onReachLimit,
     this.onReachLimitHold,
+    this.onReachLimitHoldRelease,
   })  : items = null,
         itemBuilder = null,
         itemCount = itemCount,
@@ -122,6 +262,7 @@ class OverscrollFeedback<T> extends StatelessWidget {
     Duration holdInterval = const Duration(milliseconds: 300),
     VoidCallback? onReachLimit,
     ReachLimitHoldCallback? onReachLimitHold,
+    ReachLimitHoldReleaseCallback? onReachLimitHoldRelease,
   }) {
     assert(
       reachLimitWidget != null ||
@@ -149,6 +290,7 @@ class OverscrollFeedback<T> extends StatelessWidget {
       holdInterval: holdInterval,
       onReachLimit: onReachLimit,
       onReachLimitHold: onReachLimitHold,
+      onReachLimitHoldRelease: onReachLimitHoldRelease,
       reachLimitWidget: reachLimitWidget,
       reachLimitBuilder: reachLimitBuilder,
       startReachLimitWidget: startReachLimitWidget,
@@ -189,6 +331,7 @@ class OverscrollFeedback<T> extends StatelessWidget {
   final Duration holdInterval;
   final VoidCallback? onReachLimit;
   final ReachLimitHoldCallback? onReachLimitHold;
+  final ReachLimitHoldReleaseCallback? onReachLimitHoldRelease;
   final List<T>? items;
   final ReachLimitItemBuilder<T>? itemBuilder;
   final int? itemCount;
@@ -224,6 +367,7 @@ class OverscrollFeedback<T> extends StatelessWidget {
       holdInterval: holdInterval,
       onReachLimit: onReachLimit,
       onReachLimitHold: onReachLimitHold,
+      onReachLimitHoldRelease: onReachLimitHoldRelease,
       padding: const EdgeInsets.all(16),
       position: position,
       itemBuilder: lazyItemBuilder ??
@@ -273,6 +417,7 @@ class ReachLimitListView<T> extends StatefulWidget {
     this.holdInterval = const Duration(milliseconds: 300),
     this.onReachLimit,
     this.onReachLimitHold,
+    this.onReachLimitHoldRelease,
   })  : startReachLimitBuilder = startReachLimitBuilder ?? reachLimitBuilder,
         itemCount = null,
         indexedItemBuilder = null,
@@ -321,6 +466,7 @@ class ReachLimitListView<T> extends StatefulWidget {
     this.holdInterval = const Duration(milliseconds: 300),
     this.onReachLimit,
     this.onReachLimitHold,
+    this.onReachLimitHoldRelease,
   })  : startReachLimitBuilder = startReachLimitBuilder ?? reachLimitBuilder,
         items = null,
         itemBuilder = null,
@@ -370,6 +516,7 @@ class ReachLimitListView<T> extends StatefulWidget {
   final Duration holdInterval;
   final VoidCallback? onReachLimit;
   final ReachLimitHoldCallback? onReachLimitHold;
+  final ReachLimitHoldReleaseCallback? onReachLimitHoldRelease;
 
   @override
   State<ReachLimitListView<T>> createState() => _ReachLimitListViewState<T>();
@@ -382,6 +529,9 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
 
   bool _didTriggerHaptic = false;
   bool _didTriggerReachLimit = false;
+  bool _didReachHoldReleaseThreshold = false;
+  bool _isPointerDown = false;
+  double _holdReleaseDistance = 0;
   double _pullDistance = 0;
   double _revealProgress = 0;
   _ReachLimitEdge? _activeEdge;
@@ -425,7 +575,7 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
       _handleScrollUpdate(notification);
     }
 
-    if (notification is ScrollEndNotification) {
+    if (notification is ScrollEndNotification && !_isPointerDown) {
       _resetPull();
     }
 
@@ -487,6 +637,7 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
 
     _syncHaptics(nextDistance);
     _syncHoldCallback(nextDistance);
+    _syncHoldRelease(nextDistance);
   }
 
   double _calculateReveal(double distance) {
@@ -537,6 +688,31 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
     });
   }
 
+  void _syncHoldRelease(double distance) {
+    if (widget.onReachLimitHoldRelease == null) return;
+
+    final triggerDistance =
+        widget.holdTriggerDistance ?? widget.hapticTriggerDistance;
+    if (distance < triggerDistance) return;
+
+    _didReachHoldReleaseThreshold = true;
+    _holdReleaseDistance = distance;
+    _triggerReachLimitOnce();
+  }
+
+  void _handlePointerRelease() {
+    if (_didReachHoldReleaseThreshold) {
+      widget.onReachLimitHoldRelease?.call(_holdReleaseDistance);
+    }
+    _isPointerDown = false;
+    _resetPull();
+  }
+
+  void _handlePointerCancel() {
+    _isPointerDown = false;
+    _resetPull();
+  }
+
   void _triggerReachLimitOnce() {
     if (_didTriggerReachLimit) return;
 
@@ -582,6 +758,8 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
     _stopHoldLoop();
     _didTriggerHaptic = false;
     _didTriggerReachLimit = false;
+    _didReachHoldReleaseThreshold = false;
+    _holdReleaseDistance = 0;
     _pullDistance = 0;
     _activeEdge = null;
 
@@ -595,8 +773,12 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
   @override
   Widget build(BuildContext context) {
     return Listener(
-      onPointerUp: (_) => _resetPull(),
-      onPointerCancel: (_) => _resetPull(),
+      onPointerDown: (_) {
+        _resetPull();
+        _isPointerDown = true;
+      },
+      onPointerUp: (_) => _handlePointerRelease(),
+      onPointerCancel: (_) => _handlePointerCancel(),
       child: NotificationListener<ScrollNotification>(
         onNotification: _handleScrollNotification,
         child: SizedBox(
