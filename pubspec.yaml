@@ -5,7 +5,6 @@ homepage: https://github.com/DrRaspec/overscroll_feedback
 repository: https://github.com/DrRaspec/overscroll_feedback
 topics:
   - flutter
-  - listview
   - scrollview
   - overscroll
   - scroll-effects
