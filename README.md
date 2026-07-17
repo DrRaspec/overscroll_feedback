@@ -26,6 +26,7 @@ when the user keeps pulling past the scroll limit.
 - One-shot callback when the scroll limit is reached.
 - Repeated hold callback while the user keeps pulling.
 - One-shot callback when the user releases after reaching the hold threshold.
+- Optional pull-to-load-more flow with loading, exhausted, and error feedback.
 - Configurable reveal distance, haptic trigger distance, feedback size, and offset.
 
 ## Installation
@@ -34,7 +35,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  overscroll_feedback: ^0.0.4
+  overscroll_feedback: ^0.0.5
 ```
 
 Then run:
@@ -183,6 +184,44 @@ OverscrollFeedback.builder(
   reachLimitWidget: const Text('No more messages'),
 )
 ```
+
+## Pull to load more
+
+Provide `onLoadMore` to start an asynchronous request when the user pulls past
+the end threshold and releases. The widget prevents another request from
+starting until that future completes. Your application still owns the items,
+cursor or page number, and `hasMore` state.
+
+```dart
+OverscrollFeedback.builder(
+  itemCount: items.length,
+  itemBuilder: (context, index) => ListTile(
+    title: Text(items[index].title),
+  ),
+  reachLimitWidget: const Text('Pull to load more'),
+  hasMore: hasMore,
+  onLoadMore: () async {
+    final nextPage = await repository.loadNextPage();
+    setState(() {
+      items.addAll(nextPage.items);
+      hasMore = nextPage.hasMore;
+    });
+  },
+  loadingBuilder: (context, progress) {
+    return const Center(child: CircularProgressIndicator());
+  },
+  noMoreBuilder: (context, progress) {
+    return const Center(child: Text('Everything is loaded'));
+  },
+  loadMoreErrorBuilder: (context, error, progress) {
+    return Center(child: Text('Load failed: $error. Pull to retry.'));
+  },
+)
+```
+
+If loading is also controlled outside this widget, pass `isLoadingMore: true`
+to show the loading feedback and block `onLoadMore`. When builders are omitted,
+the package provides simple loading, exhausted, and error indicators.
 
 ## Animated feedback
 

@@ -1,6 +1,6 @@
 name: overscroll_feedback
 description: Flutter overscroll feedback for any scrollable, with custom indicators, haptics, and reach-hold-release callbacks.
-version: 0.0.4
+version: 0.0.5
 homepage: https://github.com/DrRaspec/overscroll_feedback
 repository: https://github.com/DrRaspec/overscroll_feedback
 topics:

@@ -1,3 +1,9 @@
+## 0.0.5
+
+- Added opt-in pull-to-load-more support with concurrent-request protection.
+- Added customizable loading, exhausted, and error feedback builders.
+- Added `hasMore` and external `isLoadingMore` state controls.
+
 ## 0.0.4
 
 - Added `onReachLimitHoldRelease`, called once when a gesture releases after

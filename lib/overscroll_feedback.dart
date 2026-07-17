@@ -10,6 +10,12 @@ typedef ReachLimitBuilder = Widget Function(
 typedef ReachLimitHoldCallback = void Function(double pullDistance);
 typedef ReachLimitHoldReleaseCallback = void Function(double pullDistance);
 typedef ReachLimitHapticCallback = FutureOr<void> Function(double pullDistance);
+typedef ReachLimitLoadMoreCallback = Future<void> Function();
+typedef ReachLimitErrorBuilder = Widget Function(
+  BuildContext context,
+  Object error,
+  double revealProgress,
+);
 
 enum OverscrollFeedbackPosition { start, end, both }
 
@@ -178,6 +184,12 @@ class OverscrollFeedback<T> extends StatelessWidget {
     this.onReachLimit,
     this.onReachLimitHold,
     this.onReachLimitHoldRelease,
+    this.onLoadMore,
+    this.hasMore = true,
+    this.isLoadingMore = false,
+    this.loadingBuilder,
+    this.noMoreBuilder,
+    this.loadMoreErrorBuilder,
   })  : itemCount = null,
         indexedItemBuilder = null,
         assert(
@@ -217,6 +229,12 @@ class OverscrollFeedback<T> extends StatelessWidget {
     this.onReachLimit,
     this.onReachLimitHold,
     this.onReachLimitHoldRelease,
+    this.onLoadMore,
+    this.hasMore = true,
+    this.isLoadingMore = false,
+    this.loadingBuilder,
+    this.noMoreBuilder,
+    this.loadMoreErrorBuilder,
   })  : items = null,
         itemBuilder = null,
         itemCount = itemCount,
@@ -263,6 +281,12 @@ class OverscrollFeedback<T> extends StatelessWidget {
     VoidCallback? onReachLimit,
     ReachLimitHoldCallback? onReachLimitHold,
     ReachLimitHoldReleaseCallback? onReachLimitHoldRelease,
+    ReachLimitLoadMoreCallback? onLoadMore,
+    bool hasMore = true,
+    bool isLoadingMore = false,
+    ReachLimitBuilder? loadingBuilder,
+    ReachLimitBuilder? noMoreBuilder,
+    ReachLimitErrorBuilder? loadMoreErrorBuilder,
   }) {
     assert(
       reachLimitWidget != null ||
@@ -291,6 +315,12 @@ class OverscrollFeedback<T> extends StatelessWidget {
       onReachLimit: onReachLimit,
       onReachLimitHold: onReachLimitHold,
       onReachLimitHoldRelease: onReachLimitHoldRelease,
+      onLoadMore: onLoadMore,
+      hasMore: hasMore,
+      isLoadingMore: isLoadingMore,
+      loadingBuilder: loadingBuilder,
+      noMoreBuilder: noMoreBuilder,
+      loadMoreErrorBuilder: loadMoreErrorBuilder,
       reachLimitWidget: reachLimitWidget,
       reachLimitBuilder: reachLimitBuilder,
       startReachLimitWidget: startReachLimitWidget,
@@ -332,6 +362,21 @@ class OverscrollFeedback<T> extends StatelessWidget {
   final VoidCallback? onReachLimit;
   final ReachLimitHoldCallback? onReachLimitHold;
   final ReachLimitHoldReleaseCallback? onReachLimitHoldRelease;
+
+  /// Loads the next page after an end pull reaches the hold threshold and is
+  /// released. Only one returned future is allowed to run at a time.
+  final ReachLimitLoadMoreCallback? onLoadMore;
+
+  /// Whether [onLoadMore] may be called. Set this to false when the data source
+  /// has no next page.
+  final bool hasMore;
+
+  /// External loading state that displays loading feedback and blocks calls to
+  /// [onLoadMore].
+  final bool isLoadingMore;
+  final ReachLimitBuilder? loadingBuilder;
+  final ReachLimitBuilder? noMoreBuilder;
+  final ReachLimitErrorBuilder? loadMoreErrorBuilder;
   final List<T>? items;
   final ReachLimitItemBuilder<T>? itemBuilder;
   final int? itemCount;
@@ -368,6 +413,12 @@ class OverscrollFeedback<T> extends StatelessWidget {
       onReachLimit: onReachLimit,
       onReachLimitHold: onReachLimitHold,
       onReachLimitHoldRelease: onReachLimitHoldRelease,
+      onLoadMore: onLoadMore,
+      hasMore: hasMore,
+      isLoadingMore: isLoadingMore,
+      loadingBuilder: loadingBuilder,
+      noMoreBuilder: noMoreBuilder,
+      loadMoreErrorBuilder: loadMoreErrorBuilder,
       padding: const EdgeInsets.all(16),
       position: position,
       itemBuilder: lazyItemBuilder ??
@@ -418,6 +469,12 @@ class ReachLimitListView<T> extends StatefulWidget {
     this.onReachLimit,
     this.onReachLimitHold,
     this.onReachLimitHoldRelease,
+    this.onLoadMore,
+    this.hasMore = true,
+    this.isLoadingMore = false,
+    this.loadingBuilder,
+    this.noMoreBuilder,
+    this.loadMoreErrorBuilder,
   })  : startReachLimitBuilder = startReachLimitBuilder ?? reachLimitBuilder,
         itemCount = null,
         indexedItemBuilder = null,
@@ -467,6 +524,12 @@ class ReachLimitListView<T> extends StatefulWidget {
     this.onReachLimit,
     this.onReachLimitHold,
     this.onReachLimitHoldRelease,
+    this.onLoadMore,
+    this.hasMore = true,
+    this.isLoadingMore = false,
+    this.loadingBuilder,
+    this.noMoreBuilder,
+    this.loadMoreErrorBuilder,
   })  : startReachLimitBuilder = startReachLimitBuilder ?? reachLimitBuilder,
         items = null,
         itemBuilder = null,
@@ -518,18 +581,34 @@ class ReachLimitListView<T> extends StatefulWidget {
   final ReachLimitHoldCallback? onReachLimitHold;
   final ReachLimitHoldReleaseCallback? onReachLimitHoldRelease;
 
+  /// Loads the next page after an end pull reaches the hold threshold and is
+  /// released. Only one returned future is allowed to run at a time.
+  final ReachLimitLoadMoreCallback? onLoadMore;
+
+  /// Whether [onLoadMore] may be called.
+  final bool hasMore;
+
+  /// External loading state that blocks calls to [onLoadMore].
+  final bool isLoadingMore;
+  final ReachLimitBuilder? loadingBuilder;
+  final ReachLimitBuilder? noMoreBuilder;
+  final ReachLimitErrorBuilder? loadMoreErrorBuilder;
+
   @override
   State<ReachLimitListView<T>> createState() => _ReachLimitListViewState<T>();
 }
 
 class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
   late final ScrollController _ownedController;
+  final ValueNotifier<int> _indicatorRevision = ValueNotifier<int>(0);
   Timer? _hapticTimer;
   Timer? _holdTimer;
 
   bool _didTriggerHaptic = false;
   bool _didTriggerReachLimit = false;
   bool _didReachHoldReleaseThreshold = false;
+  bool _isLoadingMore = false;
+  Object? _loadMoreError;
   bool _isPointerDown = false;
   double _holdReleaseDistance = 0;
   double _pullDistance = 0;
@@ -545,6 +624,7 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
   bool get _canRevealEnd =>
       widget.position == OverscrollFeedbackPosition.end ||
       widget.position == OverscrollFeedbackPosition.both;
+  bool get _isLoadMoreActive => _isLoadingMore || widget.isLoadingMore;
 
   @override
   void initState() {
@@ -556,6 +636,7 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
   void dispose() {
     _stopHapticLoop();
     _stopHoldLoop();
+    _indicatorRevision.dispose();
     if (widget.controller == null) {
       _ownedController.dispose();
     }
@@ -634,6 +715,7 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
       _pullDistance = nextDistance;
       _activeEdge = nextEdge;
     }
+    _indicatorRevision.value++;
 
     _syncHaptics(nextDistance);
     _syncHoldCallback(nextDistance);
@@ -689,7 +771,9 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
   }
 
   void _syncHoldRelease(double distance) {
-    if (widget.onReachLimitHoldRelease == null) return;
+    if (widget.onReachLimitHoldRelease == null && widget.onLoadMore == null) {
+      return;
+    }
 
     final triggerDistance =
         widget.holdTriggerDistance ?? widget.hapticTriggerDistance;
@@ -703,9 +787,46 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
   void _handlePointerRelease() {
     if (_didReachHoldReleaseThreshold) {
       widget.onReachLimitHoldRelease?.call(_holdReleaseDistance);
+      if (_activeEdge == _ReachLimitEdge.end) {
+        unawaited(_loadMore());
+      }
     }
     _isPointerDown = false;
     _resetPull();
+  }
+
+  Future<void> _loadMore() async {
+    final onLoadMore = widget.onLoadMore;
+    if (onLoadMore == null ||
+        !widget.hasMore ||
+        _isLoadingMore ||
+        widget.isLoadingMore) {
+      return;
+    }
+
+    setState(() {
+      _isLoadingMore = true;
+      _loadMoreError = null;
+    });
+    _indicatorRevision.value++;
+
+    try {
+      await onLoadMore();
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _loadMoreError = error;
+        });
+        _indicatorRevision.value++;
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingMore = false;
+        });
+        _indicatorRevision.value++;
+      }
+    }
   }
 
   void _handlePointerCancel() {
@@ -768,6 +889,7 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
         _revealProgress = 0;
       });
     }
+    _indicatorRevision.value++;
   }
 
   @override
@@ -784,14 +906,26 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
         child: SizedBox(
           height: widget.height,
           width: widget.width,
-          child: ListView.builder(
-            controller: _controller,
-            scrollDirection: widget.scrollDirection,
-            physics: widget.physics,
-            clipBehavior: widget.scrollClipBehavior,
-            padding: widget.padding,
-            itemCount: _itemCount,
-            itemBuilder: _buildItem,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              ListView.builder(
+                controller: _controller,
+                scrollDirection: widget.scrollDirection,
+                physics: widget.physics,
+                clipBehavior: widget.scrollClipBehavior,
+                padding: widget.padding,
+                itemCount: _itemCount,
+                itemBuilder: (context, index) {
+                  return ListenableBuilder(
+                    listenable: _indicatorRevision,
+                    builder: (context, child) => _buildItem(context, index),
+                  );
+                },
+              ),
+              if (_isLoadMoreActive || _loadMoreError != null)
+                _buildPersistentEndIndicator(context),
+            ],
           ),
         ),
       ),
@@ -834,11 +968,55 @@ class _ReachLimitListViewState<T> extends State<ReachLimitListView<T>> {
               extent: widget.reachLimitExtent,
               progress: _revealProgress,
               offset: widget.reachLimitOffset,
-              child: widget.reachLimitBuilder(context, _revealProgress),
+              child: _buildEndIndicator(context, _revealProgress),
             ),
         ],
       ),
     );
+  }
+
+  Widget _buildPersistentEndIndicator(BuildContext context) {
+    final child = IgnorePointer(
+      child: _buildEndIndicator(context, 1),
+    );
+
+    if (_isHorizontal) {
+      return Positioned(
+        top: 0,
+        right: 0,
+        bottom: 0,
+        width: widget.reachLimitExtent,
+        child: child,
+      );
+    }
+
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: widget.reachLimitExtent,
+      child: child,
+    );
+  }
+
+  Widget _buildEndIndicator(BuildContext context, double progress) {
+    if (_isLoadMoreActive) {
+      return widget.loadingBuilder?.call(context, progress) ??
+          const Center(child: CircularProgressIndicator());
+    }
+
+    final error = _loadMoreError;
+    if (error != null) {
+      return widget.loadMoreErrorBuilder?.call(context, error, progress) ??
+          Center(child: Text('Could not load more: $error'));
+    }
+
+    if (widget.onLoadMore != null && !widget.hasMore) {
+      return widget.noMoreBuilder?.call(context, progress) ??
+          const Center(child: Text('No more items'));
+    }
+
+    return widget.reachLimitBuilder(context, progress);
   }
 
   Widget _wrapListItem(Widget child) {
